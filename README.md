@@ -88,9 +88,41 @@ alter table public.messages enable row level security;
 
 ---
 
+## 进阶功能：实时消息 + 回复
+
+在基础版之上增加了两个能力：
+
+### 1. 实时消息
+登录后订阅 messages 表的 Postgres 变更（Supabase Realtime / WebSocket）：
+
+`js
+supabase.channel('messages-live')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, scheduleReload)
+  .subscribe()
+`
+
+任何人发布、回复或删除留言，其他已登录用户的列表**无需刷新**即可更新。Realtime 仍受 RLS 约束——
+未登录的连接收不到任何事件。
+
+### 2. 回复（楼中楼）
+回复不单独建表，而是复用 messages 表，用 parent_id 指回主留言：
+
+`sql
+alter table public.messages
+  add column if not exists parent_id uuid
+  references public.messages(id) on delete cascade;
+`
+
+- parent_id 为 NULL → 主留言；有值 → 该主留言的回复
+- **原有三条 RLS 策略自动覆盖回复**（回复也是留言，同一套规则）
+- 删除主留言时，级联删除它的全部回复
+- 前端按 parent_id 把数据分成两层，渲染为主留言 + 嵌套回复
+
+迁移脚本见 supabase-realtime-migration.sql（含实时发布配置 lter publication supabase_realtime add table public.messages）。
+
 ## 已知限制
 
-- 未实现实时聊天（进阶层功能，留待后续）。
+- 实时与回复已实现（见上文「进阶功能」）。回复只支持一层（楼中楼），不做无限嵌套。
 - 关闭了 Supabase 的邮箱验证（免费版内置邮件服务限流 2 封/小时，仅适用于练习项目；真实产品必须开启）。
 - Free 计划的项目约一周无人访问会被自动暂停，访问时若提示不可用，可在 Supabase 控制台点 **Restore** 恢复。
 

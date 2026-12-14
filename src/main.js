@@ -1,11 +1,9 @@
 // ============================================================
 // 小社区 · 主逻辑
 //
-// 阅读顺序建议：
-//   1. 视图切换（showAuth / showApp）—— 界面怎么切
-//   2. handleSignUp / handleSignIn / handleSignOut —— 身份三件套
-//   3. loadMessages / handlePost / handleDelete —— 数据三件套
-//   4. renderList —— 数据怎么变成界面
+// v2 进阶层：实时消息 + 回复（楼中楼）
+//   - 回复不单独建表，复用 messages 表，用 parent_id 指回主留言
+//   - 实时：订阅 messages 表的 postgres_changes，收到变化就重新加载
 // ============================================================
 import { supabase } from './supabaseClient.js'
 
@@ -29,12 +27,20 @@ const btnPost     = $('btn-post')
 const postMsg     = $('post-msg')
 const listEl      = $('list')
 const emptyEl     = $('empty')
+const liveBadge   = $('live-badge')
 
 // 当前登录会话（null 表示未登录）
 let session = null
 
+// 实时通道（登录时创建，退出时销毁）
+let liveChannel = null
+
+// 重载防抖计时器
+let reloadTimer = null
+
 // ---------------- 小工具 ----------------
 function setMsg(el, text, type = 'error') {
+  if (!el) return
   el.textContent = text || ''
   el.className = 'msg' + (text ? ' ' + type : '')
 }
@@ -45,8 +51,105 @@ function formatTime(iso) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** 把一条留言变成 DOM 节点。isOwn 为 true 时才挂删除按钮。 */
-function createItem(msg, isOwn) {
+// ---------------- 渲染：单条回复 ----------------
+function createReply(reply, isOwn) {
+  const li = document.createElement('li')
+  li.className = 'reply'
+
+  const head = document.createElement('div')
+  head.className = 'reply-head'
+
+  const author = document.createElement('span')
+  author.className = 'reply-author'
+  author.textContent = reply.author_name || '匿名'
+
+  const time = document.createElement('span')
+  time.className = 'time'
+  time.textContent = formatTime(reply.created_at)
+
+  head.append(author, time)
+
+  const body = document.createElement('p')
+  body.className = 'reply-body'
+  body.textContent = reply.content
+
+  li.append(head, body)
+
+  if (isOwn) {
+    const del = document.createElement('button')
+    del.className = 'btn-del'
+    del.type = 'button'
+    del.textContent = '删除'
+    del.addEventListener('click', () => handleDelete(reply.id))
+    li.append(del)
+  }
+
+  return li
+}
+
+// ---------------- 渲染：回复表单 ----------------
+function createReplyForm(parentId) {
+  const form = document.createElement('form')
+  form.className = 'reply-form'
+  form.hidden = true
+
+  const ta = document.createElement('textarea')
+  ta.rows = 2
+  ta.maxLength = 500
+  ta.placeholder = '回复这条留言…'
+
+  const row = document.createElement('div')
+  row.className = 'row'
+
+  const btn = document.createElement('button')
+  btn.type = 'submit'
+  btn.className = 'btn primary small'
+  btn.textContent = '发送回复'
+
+  const msg = document.createElement('p')
+  msg.className = 'msg'
+
+  row.append(btn)
+  form.append(ta, row, msg)
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const text = ta.value.trim()
+    if (!text) {
+      setMsg(msg, '内容不能为空')
+      return
+    }
+    if (text.length > 500) {
+      setMsg(msg, '最多 500 字')
+      return
+    }
+
+    btn.disabled = true
+    setMsg(msg, '')
+
+    const { error } = await supabase.from('messages').insert({
+      content: text,
+      author_name: session.user.email,
+      parent_id: parentId,
+    })
+
+    btn.disabled = false
+
+    if (error) {
+      setMsg(msg, error.message)
+      return
+    }
+
+    ta.value = ''
+    form.hidden = true
+    await loadMessages()
+  })
+
+  return form
+}
+
+// ---------------- 渲染：主留言（含回复） ----------------
+function createItem(msg, isOwn, replies = []) {
   const li = document.createElement('li')
   li.className = 'item'
 
@@ -69,22 +172,47 @@ function createItem(msg, isOwn) {
 
   const body = document.createElement('p')
   body.className = 'body'
-  body.textContent = msg.content          // textContent 而非 innerHTML：天然防 XSS
+  body.textContent = msg.content
 
   li.append(head, body)
 
+  // 回复列表
+  if (replies.length) {
+    const ul = document.createElement('ul')
+    ul.className = 'replies'
+    for (const r of replies) {
+      ul.append(createReply(r, r.user_id === session.user.id))
+    }
+    li.append(ul)
+  }
+
+  // 操作区：回复 / 删除
+  const actions = document.createElement('div')
+  actions.className = 'item-actions'
+
+  const replyBtn = document.createElement('button')
+  replyBtn.type = 'button'
+  replyBtn.className = 'btn-reply'
+  replyBtn.textContent = replies.length ? `回复（${replies.length}）` : '回复'
+
+  const replyForm = createReplyForm(msg.id)
+  replyBtn.addEventListener('click', () => {
+    replyForm.hidden = !replyForm.hidden
+    if (!replyForm.hidden) replyForm.querySelector('textarea').focus()
+  })
+
+  actions.append(replyBtn)
+
   if (isOwn) {
-    const foot = document.createElement('div')
-    foot.className = 'item-foot'
     const del = document.createElement('button')
     del.className = 'btn-del'
     del.type = 'button'
     del.textContent = '删除'
     del.addEventListener('click', () => handleDelete(msg.id))
-    foot.append(del)
-    li.append(foot)
+    actions.append(del)
   }
 
+  li.append(actions, replyForm)
   return li
 }
 
@@ -100,6 +228,7 @@ async function showApp(s) {
   appView.hidden = false
   currentUser.textContent = s.user.email
   currentUser.title = s.user.email
+  startRealtime()
   await loadMessages()
 }
 
@@ -125,11 +254,9 @@ async function handleSignUp() {
     return
   }
 
-  // 注册成功但没拿到会话 —— 说明后台开启了邮箱验证
   if (!data.session) {
     setMsg(authMsg, '注册成功，请直接登录', 'ok')
   }
-  // 有会话时什么都不用做：onAuthStateChange 会自动切到留言板
 }
 
 // 登录
@@ -142,20 +269,20 @@ async function handleSignIn() {
     return
   }
 
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
 
   if (error) {
-    setMsg(authMsg, error.message)   // 常见：Invalid login credentials
+    setMsg(authMsg, error.message)
     return
   }
 
-  passIn.value = ''                  // 登录成功后清掉密码
+  passIn.value = ''
 }
 
 // 退出
 async function handleSignOut() {
+  stopRealtime()
   await supabase.auth.signOut()
-  // 立刻清掉界面上的旧数据，不等 onAuthStateChange
   listEl.innerHTML = ''
   emptyEl.hidden = true
   contentIn.value = ''
@@ -168,12 +295,12 @@ async function handleSignOut() {
 //                        数据三件套
 // ============================================================
 
-// 拉取留言列表
+// 拉取留言（主留言 + 回复一次全部拉回，在前端分层）
 async function loadMessages() {
   const { data, error } = await supabase
     .from('messages')
     .select('*')
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending: true })
 
   if (error) {
     setMsg(postMsg, error.message)
@@ -183,7 +310,7 @@ async function loadMessages() {
   renderList(data || [])
 }
 
-// 发布留言
+// 发布主留言
 async function handlePost() {
   const text = contentIn.value.trim()
 
@@ -196,8 +323,6 @@ async function handlePost() {
     return
   }
 
-  // 注意：只传 content。user_id 由数据库列默认值 auth.uid() 自动填，
-  //      前端就算想伪造也伪造不了。
   const { error } = await supabase
     .from('messages')
     .insert({ content: text, author_name: session.user.email })
@@ -213,35 +338,87 @@ async function handlePost() {
   await loadMessages()
 }
 
-// 删除留言
+// 删除留言（主留言会级联删除它的回复）
 async function handleDelete(id) {
   if (!confirm('确定删除这条留言吗？')) return
 
-  const { error } = await supabase
-    .from('messages')
-    .delete()
-    .eq('id', id)
+  const { error } = await supabase.from('messages').delete().eq('id', id)
 
   if (error) {
     setMsg(postMsg, error.message)
     return
   }
 
-  // 删别人的留言不会报错，只是"删除 0 行" —— 这是 RLS 在过滤
   await loadMessages()
 }
 
-// 渲染列表
+// 渲染列表：按 parent_id 把回复挂到主留言下
 function renderList(rows) {
   listEl.innerHTML = ''
 
-  for (const msg of rows) {
-    const isOwn = msg.user_id === session.user.id   // 只给自己的留言显示删除按钮
-    listEl.append(createItem(msg, isOwn))
+  const tops = []
+  const repliesByParent = new Map()
+
+  for (const row of rows) {
+    if (row.parent_id) {
+      const list = repliesByParent.get(row.parent_id) || []
+      list.push(row)
+      repliesByParent.set(row.parent_id, list)
+    } else {
+      tops.push(row)
+    }
   }
 
-  // 空状态提示
-  emptyEl.hidden = rows.length > 0
+  // 主留言按时间正序（最早的在上，像聊天室）
+  for (const top of tops) {
+    const isOwn = top.user_id === session.user.id
+    listEl.append(createItem(top, isOwn, repliesByParent.get(top.id) || []))
+  }
+
+  emptyEl.hidden = tops.length > 0
+  listEl.scrollTop = listEl.scrollHeight
+}
+
+
+// ============================================================
+//                        实时订阅
+// ============================================================
+function scheduleReload() {
+  clearTimeout(reloadTimer)
+  reloadTimer = setTimeout(() => loadMessages(), 250)
+}
+
+function startRealtime() {
+  if (liveChannel) return
+
+  liveChannel = supabase
+    .channel('messages-live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'messages' },
+      scheduleReload
+    )
+    .subscribe((status) => {
+      if (!liveBadge) return
+      if (status === 'SUBSCRIBED') {
+        liveBadge.textContent = '实时'
+        liveBadge.classList.add('on')
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        liveBadge.textContent = '实时未连接'
+        liveBadge.classList.remove('on')
+      }
+    })
+}
+
+function stopRealtime() {
+  if (liveChannel) {
+    supabase.removeChannel(liveChannel)
+    liveChannel = null
+  }
+  if (liveBadge) {
+    liveBadge.textContent = '实时'
+    liveBadge.classList.remove('on')
+  }
 }
 
 
@@ -272,8 +449,6 @@ $('auth-form').addEventListener('submit', async (e) => {
 })
 
 // ---------------- 启动 ----------------
-// getSession：页面加载时问一次"现在有通行证吗"
-// onAuthStateChange：之后每次登录/退出/刷新 token 都会通知
 async function boot() {
   const { data } = await supabase.auth.getSession()
 
@@ -288,6 +463,7 @@ async function boot() {
       await showApp(newSession)
     } else {
       session = null
+      stopRealtime()
       listEl.innerHTML = ''
       emptyEl.hidden = true
       contentIn.value = ''
