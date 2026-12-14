@@ -73,16 +73,16 @@ function createReply(reply, isOwn) {
   body.className = 'reply-body'
   body.textContent = reply.content
 
-  li.append(head, body)
-
   if (isOwn) {
     const del = document.createElement('button')
     del.className = 'btn-del'
     del.type = 'button'
     del.textContent = '删除'
     del.addEventListener('click', () => handleDelete(reply.id))
-    li.append(del)
+    head.append(del)
   }
+
+  li.append(head, body)
 
   return li
 }
