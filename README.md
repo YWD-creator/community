@@ -3,7 +3,7 @@
 一个部署在 Cloudflare Pages、数据存在 Supabase 的极简社区：**注册 / 登录 / 退出 · 发布留言 · 只能删除自己的留言**。
 没有自建后端——权限由数据库的行级安全（RLS）保证。
 
-**线上地址**：https://community-xxxx.pages.dev　←（部署后替换成真实地址）
+**线上地址**：https://community-chr.pages.dev
 
 ---
 
