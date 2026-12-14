@@ -1,0 +1,221 @@
+/* ============================================================
+   小社区 · 基础样式
+   颜色都收在 :root 里，想换主题只改这一块
+   ============================================================ */
+:root {
+  --bg: #f6f7f8;
+  --card: #ffffff;
+  --ink: #1f2328;
+  --ink-2: #5b6570;
+  --line: #e5e8ea;
+  --brand: #1f6f4a;
+  --brand-ink: #ffffff;
+  --danger: #a4342a;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(16, 24, 32, .05), 0 8px 24px rgba(16, 24, 32, .06);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 28px 18px 64px;
+}
+
+/* ---------- 通用块 ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px;
+}
+
+.auth-card { margin-top: 6vh; }
+
+.brand {
+  font-size: 20px;
+  margin: 0 0 4px;
+  letter-spacing: -.2px;
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0;
+}
+
+.center { text-align: center; }
+
+.stack { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ---------- 表单 ---------- */
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+.field > span { font-size: 13px; color: var(--ink-2); }
+
+input, textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;           /* 16px 以下 iOS 会自动放大页面 */
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+  resize: vertical;
+}
+
+input:focus, textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(31, 111, 74, .12);
+}
+
+/* ---------- 按钮 ---------- */
+.btn {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform .08s, background .15s, opacity .15s;
+}
+
+.btn:hover { background: #f2f4f3; }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+.btn.primary:hover { background: #1a5e3f; }
+
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: #eef1ef; color: var(--ink); }
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.who { display: flex; align-items: center; gap: 10px; }
+
+.email {
+  font-size: 13px;
+  color: var(--ink-2);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 留言列表 ---------- */
+.list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+
+.item-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  background: #e8efe9;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  text-transform: uppercase;
+}
+
+.author {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time { font-size: 12px; color: #98a2a8; margin-left: auto; }
+
+.body {
+  margin: 0;
+  white-space: pre-wrap;      /* 保留用户输入的换行 */
+  word-break: break-word;
+}
+
+.item-foot { margin-top: 10px; text-align: right; }
+
+.btn-del {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+.btn-del:hover { background: #fbeeee; border-color: #f0d9d6; }
+
+/* ---------- 状态文字 ---------- */
+.msg { font-size: 13px; margin: 0; min-height: 18px; }
+.msg.error { color: var(--danger); }
+.msg.ok { color: var(--brand); }
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 520px) {
+  #app { padding: 18px 14px 48px; }
+  .card { padding: 18px; }
+  .email { max-width: 120px; }
+}

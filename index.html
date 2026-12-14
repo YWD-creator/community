@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小社区</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+
+      <!-- ============ 视图一：未登录（只能看登录/注册） ============ -->
+      <section id="auth-view" class="card auth-card" hidden>
+        <h1 class="brand">小社区</h1>
+        <p class="hint">登录后即可查看和发布留言</p>
+
+        <form id="auth-form" class="stack" novalidate>
+          <label class="field">
+            <span>邮箱</span>
+            <input id="email" type="email" autocomplete="email"
+                   placeholder="you@example.com" required />
+          </label>
+
+          <label class="field">
+            <span>密码</span>
+            <input id="password" type="password" autocomplete="current-password"
+                   placeholder="至少 6 位" required minlength="6" />
+          </label>
+
+          <div class="row">
+            <button id="btn-login" type="submit" class="btn primary">登录</button>
+            <button id="btn-signup" type="button" class="btn">注册</button>
+          </div>
+
+          <p id="auth-msg" class="msg" role="status"></p>
+        </form>
+      </section>
+
+      <!-- ============ 视图二：已登录（留言板） ============ -->
+      <section id="app-view" hidden>
+        <header class="topbar">
+          <h1 class="brand">小社区</h1>
+          <div class="who">
+            <span id="current-user" class="email"></span>
+            <button id="btn-logout" type="button" class="btn ghost">退出</button>
+          </div>
+        </header>
+
+        <form id="post-form" class="card stack" novalidate>
+          <label class="field">
+            <span>说点什么</span>
+            <textarea id="content" maxlength="500" rows="3"
+                      placeholder="最多 500 字" required></textarea>
+          </label>
+          <div class="row">
+            <span id="counter" class="hint">0 / 500</span>
+            <button id="btn-post" type="submit" class="btn primary">发布</button>
+          </div>
+          <p id="post-msg" class="msg" role="status"></p>
+        </form>
+
+        <ul id="list" class="list"></ul>
+        <p id="empty" class="hint center" hidden>还没有人留言，来说第一句吧</p>
+      </section>
+
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
